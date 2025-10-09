@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 
 class AppConstants {
   // App Info
-  static const String appName = 'MindSpace';
-  static const String appTagline = 'Your safe space to talk';
+  static const String appName = 'Talked';
+  static const String appTagline = 'How would someone else respond';
   
   // Crisis Resources
   static const String crisisHotline = '988'; // US Suicide & Crisis Lifeline

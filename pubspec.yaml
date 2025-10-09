@@ -39,6 +39,11 @@ dependencies:
   firebase_auth: ^5.3.1
   cloud_firestore: ^5.4.4
   firebase_storage: ^12.3.4
+
+  # Social Sign In - ADD THESE
+  google_sign_in: ^6.2.1
+  sign_in_with_apple: ^6.1.1
+  crypto: ^3.0.3
   
   # HTTP & API
   http: ^1.2.0
