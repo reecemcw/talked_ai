@@ -3,7 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:talked_ai/config/personas_config.dart';
 import 'package:talked_ai/utils/constants.dart';
-import 'package:talked_ai/screens/chat_screen.dart';
+import 'package:talked_ai/screens/chat/chat_home_screen.dart';
 
 class PersonaSelectionScreen extends StatefulWidget {
   const PersonaSelectionScreen({super.key});

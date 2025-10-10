@@ -2,78 +2,97 @@
 
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'llm_service_interface.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:talked_ai/services/llm/llm_service_interface.dart';
+// import 'package:talked_ai/config/personas_config.dart';
 
 class OpenAIService implements LLMServiceInterface {
-  final String apiKey;
-  final String model;
-  final String baseUrl;
-  final Map<String, Persona> personas;
+  static const String _baseUrl = 'https://api.openai.com/v1/chat/completions';
+  final String _apiKey;
+  final String _model;
+  final Map<String, Persona>? _personas;
 
   OpenAIService({
-    required this.apiKey,
-    this.model = 'gpt-4o-mini',
-    this.baseUrl = 'https://api.openai.com/v1',
-    required this.personas,
-  });
+    String? apiKey,
+    String? model,
+    Map<String, Persona>? personas,
+  })  : _apiKey = apiKey ?? dotenv.env['OPENAI_API_KEY'] ?? '',
+        _model = model ?? 'gpt-4o-mini',
+        _personas = personas {
+    if (_apiKey.isEmpty) {
+      throw Exception('OPENAI_API_KEY not provided and not found in .env file');
+    }
+  }
 
   @override
   Future<LLMResponse> sendMessage({
     required String message,
     required String personaId,
     List<ChatMessage>? conversationHistory,
+    Persona? persona,
   }) async {
-    try {
-      final persona = personas[personaId];
-      if (persona == null) {
-        throw Exception('Persona not found: $personaId');
-      }
+    final startTime = DateTime.now();
 
+    try {
       // Build messages array
-      final messages = _buildMessages(
-        systemPrompt: persona.systemPrompt,
-        userMessage: message,
-        history: conversationHistory,
-      );
+      final messages = <Map<String, dynamic>>[
+        {
+          'role': 'system',
+          'content': _buildSystemPrompt(persona),
+        },
+        if (conversationHistory != null)
+          ...conversationHistory.map((msg) => {
+                'role': msg.role,
+                'content': msg.content,
+              }),
+        {
+          'role': 'user',
+          'content': message,
+        },
+      ];
 
       final response = await http.post(
-        Uri.parse('$baseUrl/chat/completions'),
+        Uri.parse(_baseUrl),
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer $apiKey',
+          'Authorization': 'Bearer $_apiKey',
         },
         body: jsonEncode({
-          'model': model,
+          'model': _model,
           'messages': messages,
           'temperature': 0.7,
-          'max_tokens': 500,
+          'max_tokens': 800,
         }),
       );
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
+        final content = data['choices'][0]['message']['content'] as String;
+        final tokensUsed = data['usage']['total_tokens'] as int;
+
         return LLMResponse(
-          content: data['choices'][0]['message']['content'],
-          modelUsed: data['model'],
-          tokensUsed: data['usage']['total_tokens'],
-          timestamp: DateTime.now(),
+          content: content,
+          modelUsed: _model,
+          tokensUsed: tokensUsed,
+          timestamp: startTime,
         );
       } else {
+        final error = jsonDecode(response.body);
         return LLMResponse(
           content: '',
-          modelUsed: model,
+          modelUsed: _model,
           tokensUsed: 0,
-          timestamp: DateTime.now(),
-          error: 'API Error: ${response.statusCode} - ${response.body}',
+          timestamp: startTime,
+          error: 'API Error: ${error['error']['message']}',
         );
       }
     } catch (e) {
       return LLMResponse(
         content: '',
-        modelUsed: model,
+        modelUsed: _model,
         tokensUsed: 0,
-        timestamp: DateTime.now(),
-        error: 'Exception: $e',
+        timestamp: startTime,
+        error: 'Failed to send message: $e',
       );
     }
   }
@@ -83,56 +102,22 @@ class OpenAIService implements LLMServiceInterface {
     required String message,
     required String personaId,
     List<ChatMessage>? conversationHistory,
+    Persona? persona,
   }) async* {
-    try {
-      final persona = personas[personaId];
-      if (persona == null) {
-        throw Exception('Persona not found: $personaId');
-      }
+    // TODO: Implement streaming for real-time typing effect
+    // For now, fall back to regular message
+    final response = await sendMessage(
+      message: message,
+      personaId: personaId,
+      conversationHistory: conversationHistory,
+      persona: persona,
+    );
 
-      final messages = _buildMessages(
-        systemPrompt: persona.systemPrompt,
-        userMessage: message,
-        history: conversationHistory,
-      );
-
-      final request = http.Request(
-        'POST',
-        Uri.parse('$baseUrl/chat/completions'),
-      );
-
-      request.headers.addAll({
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $apiKey',
-      });
-
-      request.body = jsonEncode({
-        'model': model,
-        'messages': messages,
-        'temperature': 0.7,
-        'max_tokens': 500,
-        'stream': true,
-      });
-
-      final streamedResponse = await request.send();
-      
-      await for (var chunk in streamedResponse.stream.transform(utf8.decoder)) {
-        final lines = chunk.split('\n');
-        for (var line in lines) {
-          if (line.startsWith('data: ') && !line.contains('[DONE]')) {
-            try {
-              final data = jsonDecode(line.substring(6));
-              final content = data['choices'][0]['delta']['content'];
-              if (content != null) {
-                yield content;
-              }
-            } catch (_) {}
-          }
-        }
-      }
-    } catch (e) {
-      yield 'Error: $e';
+    if (response.hasError) {
+      throw Exception(response.error);
     }
+
+    yield response.content;
   }
 
   @override
@@ -149,48 +134,34 @@ class OpenAIService implements LLMServiceInterface {
   Future<bool> validateConnection() async {
     try {
       final response = await http.get(
-        Uri.parse('$baseUrl/models'),
-        headers: {'Authorization': 'Bearer $apiKey'},
+        Uri.parse('https://api.openai.com/v1/models'),
+        headers: {
+          'Authorization': 'Bearer $_apiKey',
+        },
       );
       return response.statusCode == 200;
-    } catch (_) {
+    } catch (e) {
       return false;
     }
   }
 
-  List<Map<String, String>> _buildMessages({
-    required String systemPrompt,
-    required String userMessage,
-    List<ChatMessage>? history,
-  }) {
-    final messages = <Map<String, String>>[];
-
-    // Add system prompt
-    messages.add({
-      'role': 'system',
-      'content': systemPrompt,
-    });
-
-    // Add conversation history (last 10 messages for context)
-    if (history != null && history.isNotEmpty) {
-      final recentHistory = history.length > 10 
-          ? history.sublist(history.length - 10) 
-          : history;
-      
-      for (var msg in recentHistory) {
-        messages.add({
-          'role': msg.role,
-          'content': msg.content,
-        });
-      }
+  String _buildSystemPrompt(Persona? persona) {
+    if (persona == null) {
+      return 'You are a helpful assistant.';
     }
 
-    // Add current user message
-    messages.add({
-      'role': 'user',
-      'content': userMessage,
-    });
+    // Use the systemPrompt if available, otherwise build a basic one
+    if (persona.systemPrompt.isNotEmpty) {
+      return persona.systemPrompt;
+    }
 
-    return messages;
+    // Fallback if systemPrompt is empty
+    return '''You are ${persona.name}.
+
+Description: ${persona.description}
+
+Communication Style: ${persona.communicationStyle}
+
+Stay in character and embody these traits in your responses. Be natural and conversational.''';
   }
 }
