@@ -6,7 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'utils/constants.dart';
 import 'screens/login_screen.dart';
 import 'screens/onboarding_screen.dart';
-import 'screens/chat_screen.dart';
+import 'screens/persona_selection_screen.dart';
 import 'services/firebase/auth_service.dart';
 
 void main() async {
@@ -59,7 +59,7 @@ class AuthWrapper extends StatelessWidget {
 
               // Check if user completed onboarding
               if (onboardingSnapshot.data == true) {
-                return const ChatHomeScreen();
+                return const PersonaSelectionScreen();
               } else {
                 return const OnboardingScreen();
               }

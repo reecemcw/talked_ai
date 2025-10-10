@@ -39,10 +39,15 @@ class AuthService {
   // Sign in with email and password
   Future<UserCredential?> signInWithEmail(String email, String password) async {
     try {
-      return await _auth.signInWithEmailAndPassword(
+      final credential = await _auth.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
+      
+      // Ensure user document exists (in case it was deleted)
+      await _createUserDocument(credential.user!);
+      
+      return credential;
     } on FirebaseAuthException catch (e) {
       throw _handleAuthException(e);
     }
@@ -151,6 +156,7 @@ class AuthService {
   }
 
   // Create user document in Firestore
+  // Create user document in Firestore
   Future<void> _createUserDocument(User user, {String? displayName}) async {
     await _firestore.collection('users').doc(user.uid).set({
       'email': user.email,
@@ -158,7 +164,7 @@ class AuthService {
       'photoURL': user.photoURL,
       'createdAt': FieldValue.serverTimestamp(),
       'onboardingComplete': false,
-    }, SetOptions(merge: true));
+    }, SetOptions(merge: true));  // Add merge: true here
   }
 
   // Handle auth exceptions
@@ -182,15 +188,16 @@ class AuthService {
   }
 
   // Complete onboarding
-  Future<void> completeOnboarding(Map<String, dynamic> profileData) async {
-    if (currentUser == null) throw Exception('No user signed in');
+Future<void> completeOnboarding(Map<String, dynamic> profileData) async {
+  if (currentUser == null) throw Exception('No user signed in');
 
-    await _firestore.collection('users').doc(currentUser!.uid).update({
-      ...profileData,
-      'onboardingComplete': true,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-  }
+  // Use set with merge instead of update - creates document if doesn't exist
+  await _firestore.collection('users').doc(currentUser!.uid).set({
+    ...profileData,
+    'onboardingComplete': true,
+    'updatedAt': FieldValue.serverTimestamp(),
+  }, SetOptions(merge: true));
+}
 
   // Helper: Generate random nonce for Apple Sign In
   String _generateNonce([int length = 32]) {

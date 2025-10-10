@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:talked_ai/services/firebase/auth_service.dart';
 import 'package:talked_ai/utils/constants.dart';
 import 'package:talked_ai/screens/onboarding_screen.dart';
-import 'package:talked_ai/screens/chat_screen.dart';
+import 'package:talked_ai/screens/persona_selection_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -74,7 +74,7 @@ class _LoginScreenState extends State<LoginScreen> {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
           builder: (context) => hasOnboarded 
-              ? const ChatHomeScreen() 
+              ? const PersonaSelectionScreen() 
               : const OnboardingScreen(),
         ),
       );

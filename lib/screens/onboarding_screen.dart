@@ -3,7 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:talked_ai/services/firebase/auth_service.dart';
 import 'package:talked_ai/utils/constants.dart';
-import 'package:talked_ai/screens/chat_screen.dart';
+import 'package:talked_ai/screens/persona_selection_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -44,9 +44,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> _completeOnboarding() async {
+    print('DEBUG: Starting onboarding completion');
     setState(() => _isLoading = true);
 
     try {
+      print('DEBUG: Saving profile data to Firestore...');
       await _authService.completeOnboarding({
         'age': _selectedAge,
         'location': _selectedLocation,
@@ -54,14 +56,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         'communicationStyle': _selectedCommunicationStyle,
       });
 
+      print('DEBUG: Profile saved successfully');
+      
       if (mounted) {
+        print('DEBUG: Navigating to PersonaSelectionScreen');
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
-            builder: (context) => const ChatHomeScreen(),
+            builder: (context) => const PersonaSelectionScreen(),
           ),
         );
       }
     } catch (e) {
+      print('DEBUG: Error completing onboarding: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
